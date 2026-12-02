@@ -81,7 +81,7 @@ dialog::backdrop{background:#000a}
 <button onclick="add()">+ Ajouter</button>
 </div>
 <div class="row" style="margin-top:10px">
-<button class="g" onclick="document.getElementById('dlg').showModal()">⬇ Importer (CSV, Google Doc…)</button>
+<button class="g" onclick="document.getElementById('dlg').showModal()">⬇ Importer depuis Google Doc</button>
 <button class="g" onclick="openSt()">⚙ Gérer les statuts</button>
 <button class="g" onclick="exportCsv()">Exporter en CSV</button>
 <button class="g" onclick="resetAll()" style="color:#f55b6b;border-color:#5a2a33">🗑 Tout réinitialiser</button>
@@ -96,8 +96,8 @@ dialog::backdrop{background:#000a}
 </div>
 
 <dialog id="dlg">
-<h2 style="margin-top:0">Importer des entreprises</h2>
-<p class="meta">Dans ton Google Doc : sélectionne tout (Ctrl+A), copie (Ctrl+C), puis colle ici. Une entreprise par ligne. Un fichier CSV exporté depuis cette page (ou depuis Excel) est reconnu automatiquement : colonnes, statuts et dates d’envoi sont repris, et les entreprises déjà présentes sont ignorées. Tu peux aussi choisir un fichier .txt ou .csv (Fichier → Télécharger → Texte brut). Les statuts écrits dans la ligne (refus, accepté, rappeler…) sont reconnus.</p>
+<h2 style="margin-top:0">Importer depuis Google Doc</h2>
+<p class="meta">Dans ton Google Doc : sélectionne tout (Ctrl+A), copie (Ctrl+C), puis colle ici. Une entreprise par ligne. Tu peux aussi choisir un fichier .txt ou .csv (Fichier → Télécharger → Texte brut). Les statuts écrits dans la ligne (refus, accepté, rappeler…) sont reconnus.</p>
 <textarea id="imp" rows="9" placeholder="Agence Pixel - Marie - marie@pixel.fr&#10;Studio Nord, 02 43 00 00 00, à rappeler"></textarea>
 <div class="row" style="margin-top:10px">
 <input type="file" id="file" accept=".txt,.csv,.md" style="max-width:240px">
@@ -179,39 +179,7 @@ if(/appel/.test(t)&&/cv/.test(t))return'appele';
 if(/attente|envoyé|envoye|relance/.test(t))return'attente';
 if(/répon|repon/.test(t))return'repondu';
 return'contact'}
-const nm=x=>String(x||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
-function parseCsv(t){t=String(t).replace(/^\ufeff/,'');const first=t.split(/\r?\n/)[0];
-const sep=[';','\t',','].map(c=>[c,first.split(c).length]).sort((a,b)=>b[1]-a[1])[0][0];
-const rows=[];let r=[],f='',q=false;
-for(let i=0;i<t.length;i++){const ch=t[i];
-if(q){if(ch==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=ch}
-else if(ch==='"')q=true;
-else if(ch===sep){r.push(f);f=''}
-else if(ch==='\n'||ch==='\r'){if(ch==='\r'&&t[i+1]==='\n')i++;r.push(f);f='';rows.push(r);r=[]}
-else f+=ch}
-if(f!==''||r.length){r.push(f);rows.push(r)}
-return rows.filter(r=>r.some(x=>x.trim()))}
-const isoDate=t=>{t=(t||'').trim();let m=t.match(/^(\d{4})-(\d{2})-(\d{2})/);if(m)return m[0];
-m=t.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})/);
-if(m){const y=m[3].length===2?'20'+m[3]:m[3];return y+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0')}return''};
-function importCsv(rows){const h=rows[0].map(nm);const ix=re=>h.findIndex(x=>re.test(x));
-const I={n:ix(/^(entreprise|nom|societe|agence)/),c:ix(/^contact/),m:ix(/^(coordonn|email|e-mail|mail|tel)/),v:ix(/^ville/),s:ix(/^statut/),e:ix(/^(envoye|date d.?envoi)/),note:ix(/^note/),d:ix(/^(date$|ajoute)/)};
-const g=(r,k)=>I[k]>=0?(r[I[k]]||'').trim():'';
-let c=0,skip=0,newSt=0;
-rows.slice(1).forEach(r=>{const name=g(r,'n');if(!name)return;
-if(data.some(x=>x.n.toLowerCase()===name.toLowerCase())){skip++;return}
-const sl=g(r,'s');let sk=ST[0][0];
-if(sl){const f=ST.find(x=>nm(x[1])===nm(sl));
-if(f)sk=f[0];else{const gk=guess0(sl),gf=gk!=='contact'&&ST.find(x=>x[0]===gk);
-if(gf)sk=gf[0];else{sk='c'+Date.now()+c;ST.push([sk,sl,'#7aa2f7']);newSt++}}}
-data.push({id:Date.now()+Math.random(),n:name,c:g(r,'c'),m:g(r,'m'),v:g(r,'v'),s:sk,e:isoDate(g(r,'e')),note:g(r,'note'),d:g(r,'d')||new Date().toLocaleDateString('fr-FR')});c++});
-return{c,skip,newSt}}
 function doImport(){let c=0;pushUndo('import');
-const rows=parseCsv($('imp').value);
-if(rows.length>1&&rows[0].some(x=>/^(entreprise|nom|societe|agence)/.test(nm(x)))){
-const r=importCsv(rows);if(!r.c)UN.pop();else{saveST();fillSel()}updUn();save();render();
-$('imp').value='';$('file').value='';$('dlg').close();
-alert(r.c+' entreprise(s) importée(s)'+(r.skip?', '+r.skip+' ignorée(s) (déjà présentes)':'')+(r.newSt?', '+r.newSt+' nouveau(x) statut(s) créé(s)':'')+'.');return}
 $('imp').value.split(/\r?\n/).forEach(raw=>{
 let l=raw.replace(/^[\s\-•*·\d.)]+/,'').trim();if(l.length<2)return;
 const parts=l.split(/\t|;|,| - | – | \| /).map(x=>x.trim()).filter(Boolean);
@@ -222,9 +190,7 @@ const tel=(l.match(/(?:\+33|0)[\s.]?[1-9](?:[\s.]?\d{2}){4}/)||[''])[0];
 const other=rest.filter(x=>x!==mail&&x!==tel);
 data.push({id:Date.now()+Math.random(),n:name,c:'',m:mail||tel,v:'',s:guess(l),e:'',note:other.join(' · '),d:new Date().toLocaleDateString('fr-FR')});c++});
 if(!c){UN.pop();updUn()}save();render();$('imp').value='';$('dlg').close();alert(c+' entreprise(s) importée(s).')}
-$('file').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();
-r.onload=()=>{let t;try{t=new TextDecoder('utf-8',{fatal:true}).decode(r.result)}catch(x){t=new TextDecoder('windows-1252').decode(r.result)}$('imp').value=t};
-r.readAsArrayBuffer(f)};
+$('file').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{$('imp').value=r.result};r.readAsText(f)};
 
 function upd(id,k,v){const d=data.find(x=>x.id===id);if(d){pushUndo(k==='s'?'changement de statut':k==='e'?'date d’envoi':'note');d[k]=v;save();if(k==='s'||k==='e')render()}}
 const today=()=>{const t=new Date();return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0')};
@@ -265,3 +231,4 @@ render();
 </script>
 </body>
 </html>
+
